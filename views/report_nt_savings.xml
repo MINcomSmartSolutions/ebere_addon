@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_nt_savings_statement" model="ir.actions.report">
+        <field name="name">NT-Spar-Übersicht</field>
+        <field name="model">ebere.nt.savings.statement</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">ebere_addon.report_nt_savings_statement</field>
+        <field name="report_file">ebere_addon.report_nt_savings_statement</field>
+        <field name="print_report_name">object._get_report_base_filename()</field>
+        <field name="binding_model_id" ref="ebere_addon.model_ebere_nt_savings_statement"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_nt_savings_statement">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="ebere_addon.report_nt_savings_statement_document" t-lang="o.partner_id.lang or 'de_DE'"/>
+            </t>
+        </t>
+    </template>
+
+    <!-- Gross amounts only and no VAT line: this overview is neither an invoice nor a credit note. -->
+    <template id="report_nt_savings_statement_document">
+        <t t-call="web.external_layout">
+            <t t-set="before" t-value="o.discount_status == 'inactive'"/>
+            <t t-set="date_options" t-value="{'widget': 'date', 'format': 'dd.MM.yyyy'}"/>
+            <div class="page">
+                <div class="mb-4" style="margin-left: 5mm">
+                    <div t-if="before" class="fw-bold">NT-Tarif – keine Rechnung, keine Gutschrift</div>
+                    <div t-else="" class="fw-bold">NT-Tarif – Monatsübersicht, keine Rechnung</div>
+                    <div>
+                        <span>Zeitraum vom&#160;</span>
+                        <span t-field="o.period_start" t-options="date_options"/>
+                        bis
+                        <span t-field="o.period_end" t-options="date_options"/>
+                    </div>
+                </div>
+
+                <p t-if="before" class="mb-4">
+                    Mit dem NT-Tarif zahlen Sie weniger für Strom, den Sie verbrauchen, während die PV-Anlage
+                    ausreichend erzeugt. Sobald Ihr intelligentes Messsystem (iMSys) eingebaut ist und Ihr
+                    EBERstrom-Liefervertrag läuft, erhalten Sie diesen Vorteil. Bis dahin zeigen wir Ihnen jeden Monat, wie viel Sie bereits gespart hätten.
+                </p>
+                <p t-else="" class="mb-4">
+                    Mit dem NT-Tarif zahlen Sie weniger für Strom, den Sie verbrauchen, während die PV-Anlage
+                    ausreichend erzeugt. Ihr intelligentes Messsystem (iMSys) ist eingebaut und Ihr
+                    EBERstrom-Liefervertrag läuft, Ihre Ersparnis zählt also. Sie wird Ihnen mit der Jahresabrechnung gutgeschrieben. Hier sehen Sie jeden Monat, wie viel
+                    bereits zusammengekommen ist.
+                </p>
+
+                <table class="table table-sm o_main_table table-borderless" name="nt_savings_table">
+                    <thead>
+                        <tr>
+                            <th class="text-start">Position</th>
+                            <th class="text-end">Menge</th>
+                            <th class="text-end">Preisvorteil</th>
+                            <th class="text-end">Betrag (brutto)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="o_line_section">
+                            <td colspan="4"><strong>Ihr Stromverbrauch im Zeitraum</strong></td>
+                        </tr>
+                        <tr>
+                            <td>Verbrauch gesamt</td>
+                            <td class="text-end text-nowrap"><t t-out="o.consumption_total_kwh" t-options="{'widget': 'float', 'precision': 1}"/> kWh</td>
+                            <td/><td/>
+                        </tr>
+                        <tr>
+                            <td><strong>davon im NT-Zeitraum (PV-Erzeugung)</strong></td>
+                            <td class="text-end text-nowrap"><strong><t t-out="o.consumption_nt_kwh" t-options="{'widget': 'float', 'precision': 1}"/> kWh</strong></td>
+                            <td/><td/>
+                        </tr>
+                        <tr>
+                            <td>davon im HT-Zeitraum</td>
+                            <td class="text-end text-nowrap"><t t-out="o.consumption_ht_kwh" t-options="{'widget': 'float', 'precision': 1}"/> kWh</td>
+                            <td/><td/>
+                        </tr>
+                        <tr>
+                            <td>Anteil NT-Zeitraum</td>
+                            <td class="text-end text-nowrap"><t t-out="o.nt_share * 100" t-options="{'widget': 'float', 'precision': 1}"/> %</td>
+                            <td/><td/>
+                        </tr>
+                        <tr>
+                            <td class="pt-3">
+                                <strong t-if="before">Mögliche Ersparnis im Zeitraum</strong>
+                                <strong t-else="">Ihre Ersparnis im Zeitraum</strong>
+                            </td>
+                            <td class="pt-3 text-end text-nowrap"><t t-out="o.consumption_nt_kwh" t-options="{'widget': 'float', 'precision': 1}"/> kWh</td>
+                            <td class="pt-3 text-end text-nowrap"><t t-out="o.price_advantage_gross" t-options="{'widget': 'float', 'precision': 2}"/> €/kWh</td>
+                            <td class="pt-3 text-end text-nowrap"><strong t-field="o.savings_amount"/></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="clearfix" name="nt_savings_total">
+                    <div class="row">
+                        <div class="col-6 ms-auto">
+                            <table class="table table-sm table-borderless">
+                                <tr class="border-black o_total">
+                                    <td>
+                                        <strong t-if="before">Mögliche Ersparnis seit</strong>
+                                        <strong t-else="">Ersparnis seit</strong>
+                                        <span t-field="o.savings_counted_from" t-options="date_options"/>
+                                    </td>
+                                    <td class="text-end"><strong t-field="o.savings_cumulative"/></td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <p class="text-muted small">Alle Beträge sind Bruttobeträge (inkl. MwSt.).</p>
+
+                <div class="mt-4 p-3" style="background-color: #f4f6f8;" name="nt_savings_notice">
+                    <strong>Wichtiger Hinweis</strong>
+                    <p t-if="before" class="mb-0 small">
+                        Dies ist keine Rechnung und keine Gutschrift. Es erfolgt keine Auszahlung oder Verrechnung.
+                        Die dargestellte Ersparnis zeigt, was Sie mit dem NT-Tarif gespart hätten, wenn Ihr
+                        intelligentes Messsystem (iMSys) bereits eingebaut wäre und Ihr EBERstrom-Liefervertrag
+                        bereits liefe. Grundlage sind die Messwerte des in
+                        Ihrem Haushalt installierten SPiNE-Zählers. Diese Werte sind nicht abrechnungsrelevant;
+                        maßgeblich für die Abrechnung sind ausschließlich die Werte Ihres Messstellenbetreibers.
+                    </p>
+                    <p t-else="" class="mb-0 small">
+                        Dies ist keine Rechnung und keine Gutschrift, sondern eine Monatsübersicht. Die ausgewiesene
+                        Ersparnis wird nicht gesondert ausgezahlt, sondern mit Ihrer Jahresabrechnung verrechnet.
+                        Maßgeblich für die Abrechnung sind ausschließlich die Messwerte Ihres iMSys; die Beträge in
+                        dieser Übersicht können davon geringfügig abweichen.
+                    </p>
+                </div>
+            </div>
+        </t>
+    </template>
+</odoo>

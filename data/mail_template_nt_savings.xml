@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mail_template_nt_savings_statement" model="mail.template">
+        <field name="name">EBeRE: NT-Spar-Übersicht</field>
+        <field name="model_id" ref="ebere_addon.model_ebere_nt_savings_statement"/>
+        <field name="subject">{{ object.l10n_din5008_document_title }} – {{ object.period_label }}</field>
+        <field name="email_from">ebere@mincom-smart-solutions.com</field>
+        <field name="reply_to">ebere-light-info@min2s.com</field>
+        <field name="partner_to">{{ object.partner_id.id }}</field>
+        <field name="lang">{{ object.partner_id.lang or 'de_DE' }}</field>
+        <field name="report_template_ids" eval="[(4, ref('ebere_addon.action_report_nt_savings_statement'))]"/>
+        <field name="auto_delete" eval="True"/>
+        <field name="body_html" type="html">
+            <div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;color:#1f2937;">
+                <p style="margin:0 0 16px;">Guten Tag <t t-out="object.partner_id.name or ''">Kunde</t>,</p>
+                <p style="margin:0 0 16px;" t-if="object.discount_status == 'inactive'">
+                    anbei erhalten Sie Ihre Spar-Vorschau für <t t-out="object.period_label">Januar 2027</t>. Sie zeigt,
+                    wie viel Sie mit dem NT-Tarif gespart hätten, wenn Ihr intelligentes Messsystem (iMSys) bereits
+                    eingebaut wäre und Ihr EBERstrom-Liefervertrag bereits liefe.
+                </p>
+                <p style="margin:0 0 16px;" t-else="">
+                    anbei erhalten Sie Ihre NT-Ersparnis für <t t-out="object.period_label">Januar 2027</t>. Die
+                    Ersparnis wird Ihnen mit Ihrer Jahresabrechnung gutgeschrieben.
+                </p>
+                <p style="margin:0 0 16px;">
+                    Ersparnis im Zeitraum: <strong t-out="format_amount(object.savings_amount, object.currency_id)">7,30 €</strong>
+                </p>
+                <p style="margin:0 0 16px;">
+                    Bei Fragen erreichen Sie uns unter
+                    <a href="mailto:ebere-light-info@min2s.com">ebere-light-info@min2s.com</a>.
+                </p>
+                <p style="margin:0;">
+                    Mit freundlichen Grüßen<br/>
+                    Ihr EBeRE Projekt-Team
+                </p>
+            </div>
+        </field>
+    </record>
+
+    <!-- Cover email for a customer's first statement; picked by hand in the email window instead of the default. -->
+    <record id="mail_template_nt_savings_first" model="mail.template">
+        <field name="name">EBeRE: Erste Spar-Vorschau</field>
+        <field name="model_id" ref="ebere_addon.model_ebere_nt_savings_statement"/>
+        <field name="subject">{{ 'Ihre erste Spar-Vorschau zum NT-Tarif' if object.discount_status == 'inactive' else 'Ihre erste NT-Ersparnis' }} – {{ object.period_label }}</field>
+        <field name="email_from">ebere@mincom-smart-solutions.com</field>
+        <field name="reply_to">ebere-light-info@min2s.com</field>
+        <field name="partner_to">{{ object.partner_id.id }}</field>
+        <field name="lang">{{ object.partner_id.lang or 'de_DE' }}</field>
+        <field name="report_template_ids" eval="[(4, ref('ebere_addon.action_report_nt_savings_statement'))]"/>
+        <field name="auto_delete" eval="True"/>
+        <field name="body_html" type="html">
+            <div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;color:#1f2937;">
+                <p style="margin:0 0 16px;">Guten Tag <t t-out="object.partner_id.name or ''">Kunde</t>,</p>
+                <t t-if="object.discount_status == 'inactive'">
+                    <p style="margin:0 0 16px;">
+                        anbei erhalten Sie Ihre erste Spar-Vorschau zum NT-Tarif. Sie zeigt, wie viel Sie
+                        <t t-out="object.period_phrase">im Januar 2027</t> gespart hätten, wenn Ihr intelligentes
+                        Messsystem (iMSys) bereits eingebaut wäre und Ihr EBERstrom-Liefervertrag bereits liefe.
+                    </p>
+                    <p style="margin:0 0 16px;">
+                        Sobald beides erfüllt ist, wird es ernst: Ab dann zählt jede Kilowattstunde, die Sie im
+                        NT-Zeitraum verbrauchen. Die Ersparnis ab diesem Zeitpunkt wird Ihnen mit Ihrer
+                        Jahresabrechnung gutgeschrieben. Damit Sie nicht ein ganzes Jahr warten müssen, um zu sehen,
+                        was Sie erreicht haben, erhalten Sie auch dann weiterhin jeden Monat eine Übersicht.
+                    </p>
+                    <p style="margin:0 0 16px;">
+                        <t t-out="object.period_phrase[:1].upper() + object.period_phrase[1:]">Im Januar 2027</t>
+                        hätten Sie <strong t-out="format_amount(object.savings_amount, object.currency_id)">7,30 €</strong>
+                        gespart.
+                    </p>
+                </t>
+                <t t-else="">
+                    <p style="margin:0 0 16px;">
+                        anbei erhalten Sie Ihre erste Übersicht Ihrer NT-Ersparnis. Ihr intelligentes Messsystem (iMSys)
+                        ist eingebaut und Ihr EBERstrom-Liefervertrag läuft, Ihre Ersparnis zählt also: Sie wird Ihnen
+                        mit Ihrer Jahresabrechnung gutgeschrieben. Damit Sie nicht ein ganzes Jahr warten müssen, um zu
+                        sehen, was Sie erreicht haben, erhalten Sie jeden Monat eine Übersicht.
+                    </p>
+                    <p style="margin:0 0 16px;">
+                        <t t-out="object.period_phrase[:1].upper() + object.period_phrase[1:]">Im Januar 2027</t>
+                        haben Sie <strong t-out="format_amount(object.savings_amount, object.currency_id)">7,30 €</strong>
+                        gespart.
+                    </p>
+                </t>
+                <!-- November to February: the plant produces little, so a small first amount needs explaining. -->
+                <t t-if="object.period_start.month in (11, 12, 1, 2)">
+                    <p style="margin:0 0 16px;">
+                        Dieser Betrag ist bewusst klein, denn der Winter ist für Solarstrom die schwächste Zeit des
+                        Jahres. Unsere PV-Anlage in Nettelkofen erzeugt im Winter nur einen kleinen Teil ihres
+                        Jahresertrags: Im Januar sind es typischerweise etwa 2–3 %, im Juni dagegen rund 14 %.
+                        Entsprechend gibt es im Winter nur wenige günstige NT-Stunden. Ab dem Frühjahr werden es
+                        deutlich mehr.
+                    </p>
+                    <p style="margin:0 0 16px;">
+                        Die Übersicht zeigt also vor allem, dass das System funktioniert. Das Sparpotenzial wächst mit
+                        den Monaten.
+                    </p>
+                </t>
+                <p style="margin:0 0 16px;">
+                    Unser Tipp: Schauen Sie morgens kurz in die App, ob für heute ein NT-Zeitraum angezeigt wird. Wenn
+                    ja, lohnt es sich, Geschirrspüler, Waschmaschine oder Trockner in diesem Zeitraum laufen zu lassen.
+                </p>
+                <p style="margin:0 0 16px;" t-if="object.discount_status == 'inactive'">
+                    Bitte beachten Sie: Die Spar-Vorschau ist keine Rechnung und keine Gutschrift. Die Beträge, bis
+                    iMSys und EBERstrom-Liefervertrag beide aktiv sind, werden weder ausgezahlt noch verrechnet.
+                </p>
+                <p style="margin:0 0 16px;" t-else="">
+                    Bitte beachten Sie: Diese Übersicht ist keine Rechnung und keine Gutschrift. Maßgeblich ist Ihre
+                    Jahresabrechnung.
+                </p>
+                <p style="margin:0 0 16px;">
+                    Bei Fragen erreichen Sie uns unter
+                    <a href="mailto:ebere-light-info@min2s.com">ebere-light-info@min2s.com</a>.
+                </p>
+                <p style="margin:0;">
+                    Mit freundlichen Grüßen<br/>
+                    Ihr EBeRE Projekt-Team
+                </p>
+            </div>
+        </field>
+    </record>
+</odoo>

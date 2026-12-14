@@ -1,7 +1,7 @@
 from odoo import models
 
 # Emails about these records may go out; everything else is stopped in ir.mail_server.send_email.
-ALLOWED_MODELS = ('account.move', 'sale.order')
+ALLOWED_MODELS = ('account.move', 'sale.order', 'ebere.nt.savings.statement')
 
 
 class MailMail(models.Model):

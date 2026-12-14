@@ -98,11 +98,19 @@ class TestBillingAPI(HttpCase):
         self.assertEqual((status, body['error']), (500, 'kaputt'))
 
     def test_create_attachment(self):
+        invoice = self.env['account.move'].create({'move_type': 'out_invoice', 'partner_id': self.partner.id})
         status, body = self._post('billing/create_attachment', {
-            'invoice_id': 1, 'filename': 'kosten.pdf', 'data': base64.b64encode(b'%PDF-1.4').decode(),
+            'invoice_id': invoice.id, 'filename': 'kosten.pdf', 'data': base64.b64encode(b'%PDF-1.4').decode(),
         })
         self.assertEqual(status, 200)
-        self.assertEqual(self.env['ir.attachment'].browse(body['attachment_id']).name, 'kosten.pdf')
+        attachment = self.env['ir.attachment'].browse(body['attachment_id'])
+        self.assertEqual((attachment.name, attachment.res_model, attachment.res_id), ('kosten.pdf', 'account.move', invoice.id))
+
+    def test_create_attachment_refuses_a_missing_invoice(self):
+        status, body = self._post('billing/create_attachment', {
+            'invoice_id': 999999, 'filename': 'kosten.pdf', 'data': base64.b64encode(b'%PDF-1.4').decode(),
+        })
+        self.assertEqual((status, body['success']), (404, False))
 
     def test_credit_note_resolves_19_percent_tax(self):
         status, body = self._invoice(4, [{'product_code': 'anlagen_bonus', 'quantity': 1000, 'price_unit': 0.159664, 'tax_amount': 19}])

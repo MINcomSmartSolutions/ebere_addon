@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_nt_savings_statement_billing,ebere.nt.savings.statement billing,model_ebere_nt_savings_statement,account.group_account_invoice,1,1,1,0
+access_nt_savings_statement_manager,ebere.nt.savings.statement manager,model_ebere_nt_savings_statement,account.group_account_manager,1,1,1,1

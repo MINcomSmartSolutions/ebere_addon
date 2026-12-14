@@ -4,7 +4,7 @@
     'author': 'MINcom Smart Solutions GmbH',
     'website': 'https://min2sol.com',
     'category': 'Base',
-    'version': '17.0.1.10',
+    'version': '17.0.1.11',
     'depends': [
         'account',
         'base',
@@ -20,6 +20,11 @@
         'data/mail_template_password.xml',
         'views/report_templates.xml',
         'views/invoice_template.xml',
+        'security/ir.model.access.csv',
+        'data/nt_savings_sequence.xml',
+        'views/report_nt_savings.xml',
+        'data/mail_template_nt_savings.xml',
+        'views/nt_savings_views.xml',
     ],
     'assets': {
         'web.report_assets_common': [

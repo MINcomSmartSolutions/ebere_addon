@@ -1,10 +1,12 @@
 import base64
+import hmac
 import json
 import logging
 
 import psycopg2
 
 from odoo import SUPERUSER_ID
+from odoo.exceptions import ValidationError
 from odoo.http import request, Controller, route
 from odoo.service.model import PG_CONCURRENCY_ERRORS_TO_RETRY
 from odoo.tools import float_compare, float_round
@@ -19,6 +21,14 @@ _INTERNAL_PREFIXES = ('172.', '10.', '192.168.', '127.', '::1')
 _QUANTITY_DIGITS = 3
 _PRICE_DIGITS = 6
 
+
+_NT_SAVINGS_REQUIRED = (
+    'partner_id', 'period_start', 'period_end', 'discount_status', 'consumption_nt_kwh', 'consumption_ht_kwh',
+    'price_advantage_gross', 'savings_amount', 'savings_cumulative', 'savings_counted_from',
+)
+_NT_SAVINGS_FIELDS = _NT_SAVINGS_REQUIRED[1:] + ('customer_number', 'contract_number', 'meter_point', 'statement_date')
+
+_ATTACHMENT_TARGETS = {'invoice_id': 'account.move', 'statement_id': 'ebere.nt.savings.statement'}
 
 class BillingAPI(Controller):
     """Internal billing API consumed by the Node.js backend.
@@ -68,8 +78,9 @@ class BillingAPI(Controller):
         except Exception:
             return False
 
-        # Simple constant-time comparison to prevent timing attacks
-        return login == expected_user and password == expected_password
+        # Constant-time comparison to prevent timing attacks; `&` instead of `and` so both always run.
+        return (hmac.compare_digest(login.encode(), expected_user.encode())
+                & hmac.compare_digest(password.encode(), expected_password.encode()))
 
     def _secured(self):
         """Run network + auth checks.
@@ -172,9 +183,9 @@ class BillingAPI(Controller):
 
     @route('/api/v1/internal/billing/create_attachment', type='http', auth='none', methods=['POST'], csrf=False)
     def create_attachment(self):
-        """Attach a base-64 encoded file to an existing invoice.
+        """Attach a base-64 encoded file to an existing invoice or NT savings statement.
 
-        Expected JSON body::
+        Expected JSON body, with exactly one of ``invoice_id`` and ``statement_id``::
 
             {
                 "invoice_id": 123,
@@ -191,24 +202,109 @@ class BillingAPI(Controller):
         except Exception as exc:
             return self._error(f'Invalid JSON: {exc}')
 
-        required = ('invoice_id', 'filename', 'data')
-        missing = [f for f in required if f not in payload]
+        missing = [f for f in ('filename', 'data') if f not in payload]
         if missing:
             return self._error(f'Missing fields: {", ".join(missing)}')
+        targets = [key for key in _ATTACHMENT_TARGETS if key in payload]
+        if len(targets) != 1:
+            return self._error('Exactly one of invoice_id and statement_id is required')
+        model = _ATTACHMENT_TARGETS[targets[0]]
 
         try:
             env = request.env(user=SUPERUSER_ID)
+            record = env[model].browse(int(payload[targets[0]])).exists()
+            if not record:
+                return self._error(f'{model} {payload[targets[0]]} not found', 404)
             with env.cr.savepoint():
                 attachment = env['ir.attachment'].sudo().create({
                     'name': payload['filename'],
-                    'res_model': 'account.move',
-                    'res_id': int(payload['invoice_id']),
+                    'res_model': model,
+                    'res_id': record.id,
                     'type': 'binary',
                     'datas': payload['data'],
                 })
             return self._ok({'attachment_id': attachment.id})
         except Exception as exc:
             return self._failure(exc, 'create_attachment')
+
+    @route('/api/v1/internal/billing/create_nt_savings_statement', type='http', auth='none', methods=['POST'],
+           csrf=False)
+    def create_nt_savings_statement(self):
+        """Create the monthly NT savings overview (Spar-Vorschau) of a tariff-4 customer, or update its draft.
+
+        Not an invoice: nothing is booked and Odoo shows the figures as sent. A period that already has a draft is
+        overwritten, so a corrected rerun replaces it; once sent, the period is refused with 409.
+
+        Expected JSON body::
+
+            {
+                "partner_id": 42,
+                "period_start": "2027-01-01",
+                "period_end": "2027-01-31",
+                "discount_status": "inactive",         # or "active"
+                "consumption_nt_kwh": 38.4,
+                "consumption_ht_kwh": 211.6,
+                "price_advantage_gross": 0.19,          # EUR/kWh, HT - NT gross
+                "savings_amount": 7.30,                 # gross, rounded to cents
+                "savings_cumulative": 7.30,             # gross, since savings_counted_from
+                "savings_counted_from": "2027-01-01",
+                "customer_number": "38",                # optional
+                "contract_number": "1111111",           # optional
+                "meter_point": "DE1234567891234567",    # optional
+                "statement_date": "2027-02-03"          # optional, defaults to today
+            }
+        """
+        _, err = self._secured()
+        if err:
+            return err
+
+        try:
+            payload = self._parse_body()
+        except Exception as exc:
+            return self._error(f'Invalid JSON: {exc}')
+
+        missing = [field for field in _NT_SAVINGS_REQUIRED if field not in payload]
+        if missing:
+            return self._error(f'Missing fields: {", ".join(missing)}')
+        if payload['discount_status'] not in ('inactive', 'active'):
+            return self._error("Invalid field: discount_status must be 'inactive' or 'active'")
+
+        try:
+            env = request.env(user=SUPERUSER_ID)
+            partner = env['res.partner'].browse(int(payload['partner_id'])).exists()
+            if not partner:
+                return self._error(f"Partner with id {payload['partner_id']} not found", 404)
+
+            Statement = env['ebere.nt.savings.statement']
+            existing = Statement.search([
+                ('partner_id', '=', partner.id),
+                ('period_start', '=', payload['period_start']),
+                ('period_end', '=', payload['period_end']),
+            ], limit=1)
+            if existing.state == 'sent':
+                return self._error(f'{existing.name} for this period was already sent', 409)
+
+            values = {field: payload[field] for field in _NT_SAVINGS_FIELDS if field in payload}
+            values['partner_id'] = partner.id
+            for field in ('customer_number', 'contract_number', 'meter_point'):
+                if values.get(field) is not None:
+                    values[field] = str(values[field])
+            with env.cr.savepoint():
+                if existing:
+                    existing.write(values)
+                    statement = existing
+                else:
+                    company = get_or_create_company(env) or env.company
+                    statement = Statement.create({**values, 'company_id': company.id})
+            return self._ok({
+                'statement_id': statement.id,
+                'display_name': statement.name,
+                'updated': bool(existing),
+            }, status=200 if existing else 201)
+        except ValidationError as exc:
+            return self._error(exc.args[0], 400)
+        except Exception as exc:
+            return self._failure(exc, 'create_nt_savings_statement')
 
     @route('/api/v1/internal/partner/read', type='http', auth='none', methods=['POST'], csrf=False)
     def read_partner(self):
