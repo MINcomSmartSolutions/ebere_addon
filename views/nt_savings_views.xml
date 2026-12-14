@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_nt_savings_statement_tree" model="ir.ui.view">
+        <field name="name">ebere.nt.savings.statement.tree</field>
+        <field name="model">ebere.nt.savings.statement</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="period_start"/>
+                <field name="period_end"/>
+                <field name="discount_status"/>
+                <field name="consumption_nt_kwh" sum="NT gesamt"/>
+                <field name="savings_amount" sum="Ersparnis gesamt"/>
+                <field name="savings_cumulative"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="state" widget="badge" decoration-success="state == 'sent'" decoration-info="state == 'draft'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_nt_savings_statement_form" model="ir.ui.view">
+        <field name="name">ebere.nt.savings.statement.form</field>
+        <field name="model">ebere.nt.savings.statement</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_send_by_email" type="object" string="Per E-Mail senden" class="btn-primary"
+                            invisible="state != 'draft'"/>
+                    <button name="action_send_by_email" type="object" string="Erneut senden"
+                            invisible="state != 'sent'"/>
+                    <button name="action_reset_to_draft" type="object" string="Zurück auf Entwurf"
+                            invisible="state != 'sent'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="Kunde">
+                            <field name="partner_id" readonly="state != 'draft'"/>
+                            <field name="customer_number" readonly="state != 'draft'"/>
+                            <field name="contract_number" readonly="state != 'draft'"/>
+                            <field name="meter_point" readonly="state != 'draft'"/>
+                            <field name="statement_date" readonly="state != 'draft'"/>
+                        </group>
+                        <group string="Zeitraum">
+                            <field name="period_start" readonly="state != 'draft'"/>
+                            <field name="period_end" readonly="state != 'draft'"/>
+                            <field name="discount_status" readonly="state != 'draft'"/>
+                            <field name="savings_counted_from" readonly="state != 'draft'"/>
+                        </group>
+                        <group string="Verbrauch">
+                            <field name="consumption_nt_kwh" readonly="state != 'draft'"/>
+                            <field name="consumption_ht_kwh" readonly="state != 'draft'"/>
+                            <field name="consumption_total_kwh"/>
+                            <field name="nt_share" widget="percentage"/>
+                        </group>
+                        <group string="Ersparnis (brutto)">
+                            <field name="currency_id" invisible="1"/>
+                            <field name="price_advantage_gross" readonly="state != 'draft'"/>
+                            <field name="savings_amount" readonly="state != 'draft'"/>
+                            <field name="savings_cumulative" readonly="state != 'draft'"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                </sheet>
+                <div class="o_attachment_preview"/>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_nt_savings_statement_search" model="ir.ui.view">
+        <field name="name">ebere.nt.savings.statement.search</field>
+        <field name="model">ebere.nt.savings.statement</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <filter name="draft" string="Entwurf" domain="[('state', '=', 'draft')]"/>
+                <filter name="sent" string="Versendet" domain="[('state', '=', 'sent')]"/>
+                <separator/>
+                <filter name="inactive" string="Vergünstigung noch nicht aktiv" domain="[('discount_status', '=', 'inactive')]"/>
+                <filter name="active" string="Vergünstigung aktiv" domain="[('discount_status', '=', 'active')]"/>
+                <group expand="0" string="Gruppieren nach">
+                    <filter name="group_partner" string="Kunde" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_period" string="Zeitraum" context="{'group_by': 'period_start:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_nt_savings_statement" model="ir.actions.act_window">
+        <field name="name">NT-Spar-Übersichten</field>
+        <field name="res_model">ebere.nt.savings.statement</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_nt_savings_statement_search"/>
+    </record>
+
+    <menuitem id="menu_nt_savings_statement"
+              name="NT-Spar-Übersichten"
+              parent="account.menu_finance_receivables"
+              action="action_nt_savings_statement"
+              sequence="30"/>
+</odoo>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Own number range: these documents are not invoices and must not take numbers from the RRE series. -->
+    <data noupdate="1">
+        <record id="sequence_nt_savings_statement" model="ir.sequence">
+            <field name="name">NT-Spar-Übersicht</field>
+            <field name="code">ebere.nt.savings.statement</field>
+            <field name="prefix">SIM/%(year)s/</field>
+            <field name="padding">5</field>
+            <field name="company_id" eval="False"/>
+        </record>
+    </data>
+</odoo>
